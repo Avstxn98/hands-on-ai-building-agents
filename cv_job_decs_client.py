@@ -12,25 +12,24 @@ import asyncio
 import os
 from dotenv import load_dotenv
 
-
-#Load .env data
+# Load .env data
 load_dotenv()
 endpoint = os.getenv("ENDPOINT_URL")
 deployment = os.getenv("DEPLOYMENT_NAME")
 subscription_key = os.getenv("AZURE_OPENAI_API_KEY")
-api_version=os.getenv("API_VERSION")
-
+api_version = os.getenv("API_VERSION")
 
 model = AzureChatOpenAI(azure_endpoint=endpoint,
-    api_key=subscription_key,
-    api_version=api_version,
-    deployment_name=deployment,)
+                        api_key=subscription_key,
+                        api_version=api_version,
+                        deployment_name=deployment, )
+
 
 async def run_cv_compare(prompt: str) -> str:
     # Make sure the right path to the server file is passed.
     cv_mcp_server_path = os.path.abspath(
         os.path.join(os.path.dirname(__file__),
-                     "job_desc_stage1.py"))
+                     "jobdesc.py"))
     print("HR MCP server path: ", cv_mcp_server_path)
 
     # Create the server parameters for the MCP server
@@ -46,7 +45,9 @@ async def run_cv_compare(prompt: str) -> str:
             await session.initialize()
             print("\nloading tools & prompt")
             cv_job_desc_tools = await load_mcp_tools(session)
-            cv_job_desc_promt = await load_mcp_prompt()
+            cv_job_desc_promt = await load_mcp_prompt(session,
+                                                      "get_llm_prompt",
+                                                      arguments={"query": prompt})
 
             print("\nTools loaded :", cv_job_desc_tools[0].name)
             print("\nPrompt loaded :", cv_job_desc_promt)
@@ -58,10 +59,15 @@ async def run_cv_compare(prompt: str) -> str:
             agent_response = await agent.ainvoke(
                 {"messages": cv_job_desc_promt})
 
-            return
-            agent_response["messages"][-1].content
+            return agent_response["messages"][-1].content
 
     return "Error"
 
 
+if __name__ == "__main__":
+    # Run the HR policy agent with a sample query
+    print("\nRunning HR Policy Agent...")
+    response = asyncio.run(
+        run_cv_compare("Does the cv fit the job description?"))
 
+    print("\nResponse: ", response)
